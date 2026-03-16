@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>.NET × Angular — Integration Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0c0e12;
+  --bg2: #11141a;
+  --bg3: #181c24;
+  --bg4: #1e2330;
+  --surface: #232840;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --text: #e8eaf0;
+  --muted: #7a7f96;
+  --faint: #3a3f55;
+
+  --purple: #a78bfa;
+  --purple-dim: rgba(167,139,250,0.15);
+  --blue: #60a5fa;
+  --blue-dim: rgba(96,165,250,0.12);
+  --green: #34d399;
+  --green-dim: rgba(52,211,153,0.12);
+  --amber: #fbbf24;
+  --amber-dim: rgba(251,191,36,0.12);
+  --pink: #f472b6;
+  --pink-dim: rgba(244,114,182,0.12);
+  --red: #f87171;
+
+  --mono: 'JetBrains Mono', monospace;
+  --display: 'Syne', sans-serif;
+  --body: 'DM Sans', sans-serif;
+
+  --radius: 8px;
+  --radius-lg: 12px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ── NOISE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+}
+
+/* ── GRID LINES ── */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 0%, transparent 70%);
+}
+
+/* ── HERO GLOW ── */
+.hero-glow {
+  position: fixed;
+  top: -200px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 900px;
+  height: 600px;
+  background: radial-gradient(ellipse, rgba(167,139,250,0.08) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── LAYOUT ── */
+.wrapper {
+  position: relative;
+  z-index: 1;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ── NAV ── */
+nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(12,14,18,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  gap: 24px;
+}
+.nav-logo {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.nav-logo .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--purple); display: inline-block; }
+.nav-links {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav-links::-webkit-scrollbar { display: none; }
+.nav-link {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 5px 10px;
+  border-radius: 5px;
+  transition: all .15s;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.nav-link:hover { color: var(--text); background: var(--bg4); }
+.nav-link.active { color: var(--purple); background: var(--purple-dim); }
+
+/* ── HERO ── */
+.hero {
+  padding: 80px 0 64px;
+  text-align: center;
+}
+.hero-eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--purple);
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.hero-eyebrow::before, .hero-eyebrow::after {
+  content: '';
+  width: 32px;
+  height: 1px;
+  background: var(--purple);
+  opacity: .4;
+}
+.hero h1 {
+  font-family: var(--display);
+  font-size: clamp(36px, 6vw, 72px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -.02em;
+  margin-bottom: 20px;
+}
+.hero h1 .accent-purple { color: var(--purple); }
+.hero h1 .accent-blue { color: var(--blue); }
+.hero-sub {
+  font-size: 17px;
+  color: var(--muted);
+  max-width: 560px;
+  margin: 0 auto 40px;
+  line-height: 1.7;
+  font-weight: 300;
+}
+.hero-badges {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  border: 1px solid;
+}
+.badge-purple { color: var(--purple); border-color: var(--purple); background: var(--purple-dim); }
+.badge-blue   { color: var(--blue);   border-color: var(--blue);   background: var(--blue-dim); }
+.badge-green  { color: var(--green);  border-color: var(--green);  background: var(--green-dim); }
+
+/* ── SECTION ── */
+section {
+  padding: 64px 0;
+  border-top: 1px solid var(--border);
+}
+.section-header {
+  margin-bottom: 40px;
+}
+.section-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.section-title {
+  font-family: var(--display);
+  font-size: clamp(22px, 3.5vw, 36px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.01em;
+}
+.section-title .hl { color: var(--purple); }
+.section-desc {
+  margin-top: 10px;
+  color: var(--muted);
+  max-width: 600px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* ── CODE GRID ── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.grid-1 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (max-width: 768px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+/* ── CODE BOX ── */
+.code-box {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: border-color .2s;
+}
+.code-box:hover { border-color: var(--border2); }
+.code-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .06em;
+}
+.lang-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.lang-cs   .lang-dot { background: var(--purple); }
+.lang-ts   .lang-dot { background: var(--blue); }
+.lang-json .lang-dot { background: var(--green); }
+.lang-html .lang-dot { background: var(--amber); }
+.lang-cs   { background: var(--purple-dim); color: var(--purple); }
+.lang-ts   { background: var(--blue-dim);   color: var(--blue);   }
+.lang-json { background: var(--green-dim);  color: var(--green);  }
+.lang-html { background: var(--amber-dim);  color: var(--amber);  }
+pre {
+  padding: 16px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.7;
+  overflow-x: auto;
+  color: #c9d1e0;
+  tab-size: 2;
+}
+pre .c { color: var(--muted); font-style: italic; }
+pre .kw { color: var(--purple); }
+pre .attr { color: var(--blue); }
+pre .str { color: var(--green); }
+pre .num { color: var(--amber); }
+pre .type { color: #93c5fd; }
+pre .dec { color: var(--pink); }
+
+/* ── MATCH TABLE ── */
+.match-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.match-row {
+  display: grid;
+  grid-template-columns: 1fr 120px 1fr;
+  border-bottom: 1px solid var(--border);
+}
+.match-row:last-child { border-bottom: none; }
+.match-row.header {
+  background: var(--bg3);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.match-row:not(.header):hover { background: var(--bg3); }
+.match-cell { padding: 9px 14px; }
+.match-cell.cs { color: var(--purple); }
+.match-cell.ts { color: var(--blue); }
+.match-cell.arrow { color: var(--muted); text-align: center; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+
+/* ── CALLOUT ── */
+.callout {
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  display: flex;
+  gap: 10px;
+  margin: 20px 0;
+}
+.callout-icon { flex-shrink: 0; margin-top: 1px; font-size: 14px; }
+.callout-info  { background: var(--blue-dim);   border: 1px solid rgba(96,165,250,.2);  color: #93c5fd; }
+.callout-warn  { background: var(--amber-dim);  border: 1px solid rgba(251,191,36,.2);  color: var(--amber); }
+.callout-tip   { background: var(--green-dim);  border: 1px solid rgba(52,211,153,.2);  color: var(--green); }
+.callout-rule  { background: var(--purple-dim); border: 1px solid rgba(167,139,250,.2); color: var(--purple); }
+
+/* ── STEP ── */
+.steps { display: flex; flex-direction: column; gap: 32px; }
+.step { display: flex; gap: 20px; }
+.step-num {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--purple);
+  margin-top: 2px;
+  background: var(--purple-dim);
+}
+.step-body { flex: 1; }
+.step-label {
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.step-desc { font-size: 13px; color: var(--muted); margin-bottom: 14px; line-height: 1.6; }
+
+/* ── INFO CARDS ── */
+.info-cards { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 32px; }
+.info-card {
+  flex: 1;
+  min-width: 140px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.info-card .label { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
+.info-card .val { font-family: var(--display); font-size: 15px; font-weight: 600; }
+
+/* ── SCENARIO BANNER ── */
+.scenario-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  margin-bottom: 36px;
+  flex-wrap: wrap;
+}
+.scenario-side {
+  flex: 1;
+  min-width: 160px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.scenario-side .title { font-size: 10px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
+.scenario-side .name { font-size: 16px; font-weight: 500; }
+.scenario-arrow {
+  font-family: var(--mono);
+  font-size: 20px;
+  color: var(--muted);
+  padding: 0 8px;
+}
+.from-cs .name { color: var(--purple); }
+.from-ts .name { color: var(--blue); }
+
+/* ── FOOTER ── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 40px 0;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+footer span { color: var(--purple); }
+
+/* ── SCROLL ANIMATIONS ── */
+.fade-in {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+.fade-in.visible { opacity: 1; transform: translateY(0); }
+
+/* ── MOBILE ── */
+@media (max-width: 640px) {
+  .hero { padding: 48px 0 40px; }
+  .hero h1 { font-size: 32px; }
+  section { padding: 48px 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="hero-glow"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="wrapper">
+    <div class="nav-inner">
+      <a class="nav-logo" href="#top">
+        <span class="dot"></span>
+        .NET × Angular
+      </a>
+      <div class="nav-links">
+        <span class="nav-link active" onclick="scrollTo('architecture')">Architecture</span>
+        <span class="nav-link" onclick="scrollTo('mapping')">JSON Mapping</span>
+        <span class="nav-link" onclick="scrollTo('backend-first')">Backend → Front</span>
+        <span class="nav-link" onclick="scrollTo('frontend-first')">Front → Backend</span>
+        <span class="nav-link" onclick="scrollTo('crud')">Full CRUD</span>
+        <span class="nav-link" onclick="scrollTo('patterns')">Patterns</span>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div id="top">
+<div class="wrapper">
+  <div class="hero fade-in">
+    <div class="hero-eyebrow">Full-Stack Integration Reference</div>
+    <h1>
+      <span class="accent-purple">.NET</span> meets<br>
+      <span class="accent-blue">Angular</span>
+    </h1>
+    <p class="hero-sub">Every scenario, every type mapping, every pattern. Build from either end and know exactly how the pieces connect.</p>
+    <div class="hero-badges">
+      <span class="badge badge-purple">C# / ASP.NET Core</span>
+      <span class="badge badge-blue">Angular 17+</span>
+      <span class="badge badge-green">REST + JSON</span>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SECTION 1 — ARCHITECTURE
+════════════════════════════════════════════ -->
+<section id="architecture">
+<div class="wrapper">
+  <div class="section-header fade-in">
+    <div class="section-tag">01 — Architecture</div>
+    <div class="section-title">How they <span class="hl">talk to each other</span></div>
+    <p class="section-desc">Angular runs in the browser. .NET runs on the server. They communicate exclusively through HTTP — Angular sends requests, .NET sends back JSON.</p>
+  </div>
+
+  <div class="info-cards fade-in">
+    <div class="info-card"><div class="label">Frontend</div><div class="val" style="color:var(--blue)">Angular (TS)</div></div>
+    <div class="info-card"><div class="label">Transport</div><div class="val" style="color:var(--green)">HTTP + JSON</div></div>
+    <div class="info-card"><div class="label">Backend</div><div class="val" style="color:var(--purple)">.NET Web API</div></div>
+    <div class="info-card"><div class="label">Casing rule</div><div class="val" style="color:var(--amber)">camelCase JSON</div></div>
+  </div>
+
+  <div class="grid-2 fade-in">
+    <div class="code-box">
+      <div class="code-header lang-cs"><span class="lang-dot"></span>C# — defines the API contract</div>
+      <pre><span class="c">// This controller IS your API</span>
+[ApiController]
+[Route(<span class="str">"api/[controller]"</span>)]
+<span class="kw">public class</span> <span class="type">ProductsController</span> : <span class="type">ControllerBase</span>
+{
+  [HttpGet]             <span class="c">// GET  /api/products</span>
+  [HttpGet(<span class="str">"{id}"</span>)]    <span class="c">// GET  /api/products/5</span>
+  [HttpPost]            <span class="c">// POST /api/products</span>
+  [HttpPut(<span class="str">"{id}"</span>)]    <span class="c">// PUT  /api/products/5</span>
+  [HttpDelete(<span class="str">"{id}"</span>)] <span class="c">// DELETE /api/products/5</span>
+}</pre>
+    </div>
+    <div class="code-box">
+      <div class="code-header lang-ts"><span class="lang-dot"></span>Angular — calls the API</div>
+      <pre><span class="c">// This service MATCHES the API</span>
+<span class="dec">@Injectable</span>()
+<span class="kw">export class</span> <span class="type">ProductService</span> {
+
+  getAll()          <span class="c">// → GET  /api/products</span>
+  getById(id)       <span class="c">// → GET  /api/products/5</span>
+  create(product)   <span class="c">// → POST /api/products</span>
+  update(id, p)     <span class="c">// → PUT  /api/products/5</span>
+  delete(id)        <span class="c">// → DELETE /api/products/5</span>
+}</pre>
+    </div>
+  </div>
+
+  <div class="callout callout-rule fade-in" style="margin-top:24px">
+    <span class="callout-icon">◈</span>
+    <span>The golden rule: every C# <code>PublicProperty</code> → JSON <code>publicProperty</code> (camelCase) → TypeScript interface field <code>publicProperty</code>. Get this right and everything connects automatically.</span>
+  </div>
+
+  <div class="grid-3 fade-in" style="margin-top:24px">
+    <div class="code-box">
+      <div class="code-header lang-cs"><span class="lang-dot"></span>C# Model</div>
+      <pre><span class="kw">public class</span> <span class="type">Product</span>
+{
+  <span class="kw">public</span> <span class="type">int</span> Id { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span> Name { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">decimal</span> Price { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">bool</span> IsActive { <span class="kw">get</span>; <span class="kw">set</span>; }
+}</pre>
+    </div>
+    <div class="code-box">
+      <div class="code-header lang-json"><span class="lang-dot"></span>JSON over the wire</div>
+      <pre>{
+  <span class="attr">"id"</span>: <span class="num">1</span>,
+  <span class="attr">"name"</span>: <span class="str">"Laptop"</span>,
+  <span class="attr">"price"</span>: <span class="num">999.99</span>,
+  <span class="attr">"isActive"</span>: <span class="kw">true</span>
+}</pre>
+    </div>
+    <div class="code-box">
+      <div class="code-header lang-ts"><span class="lang-dot"></span>TypeScript Interface</div>
+      <pre><span class="kw">export interface</span> <span class="type">Product</span> {
+  id: <span class="type">number</span>;
+  name: <span class="type">string</span>;
+  price: <span class="type">number</span>;
+  isActive: <span class="type">boolean</span>;
+}</pre>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════
+     SECTION 2 — JSON MAPPING
+════════════════════════════════════════════ -->
+<section id="mapping">
+<div class="wrapper">
+  <div class="section-header fade-in">
+    <div class="section-tag">02 — Type Mapping</div>
+    <div class="section-title">C# ↔ JSON ↔ <span class="hl">TypeScript</span></div>
+    <p class="section-desc">Every C# type serializes to a specific JSON shape. Your TypeScript interface must use the matching type. This is the complete reference.</p>
+  </div>
+
+  <div class="match-table fade-in">
+    <div class="match-row header">
+      <div class="match-cell">C# Type</div>
+      <div class="match-cell arrow">→ JSON →</div>
+      <div class="match-cell">TypeScript Type</div>
+    </div>
+    <div class="match-row"><div class="match-cell cs">int, long</div><div class="match-cell arrow">number</div><div class="match-cell ts">number</div></div>
+    <div class="match-row"><div class="match-cell cs">float, double, decimal</div><div class="match-cell arrow">number</div><div class="match-cell ts">number</div></div>
+    <div class="match-row"><div class="match-cell cs">string</div><div class="match-cell arrow">string</div><div class="match-cell ts">string</div></div>
+    <div class="match-row"><div class="match-cell cs">bool</div><div class="match-cell arrow">true/false</div><div class="match-cell ts">boolean</div></div>
+    <div class="match-row"><div class="match-cell cs">DateTime</div><div class="match-cell arrow">ISO 8601 string</div><div class="match-cell ts">string</div></div>
+    <div class="match-row"><div class="match-cell cs">Guid</div><div class="match-cell arrow">string</div><div class="match-cell ts">string</div></div>
+    <div class="match-row"><div class="match-cell cs">List&lt;T&gt;</div><div class="match-cell arrow">array</div><div class="match-cell ts">T[]</div></div>
+    <div class="match-row"><div class="match-cell cs">Dictionary&lt;string, T&gt;</div><div class="match-cell arrow">object</div><div class="match-cell ts">Record&lt;string, T&gt;</div></div>
+    <div class="match-row"><div class="match-cell cs">T? (nullable)</div><div class="match-cell arrow">value or null</div><div class="match-cell ts">T | null</div></div>
+    <div class="match-row"><div class="match-cell cs">enum</div><div class="match-cell arrow">string name</div><div class="match-cell ts">string union type</div></div>
+    <div class="match-row"><div class="match-cell cs">nested class</div><div class="match-cell arrow">nested object</div><div class="match-cell ts">interface / type</div></div>
+  </div>
+
+  <div style="margin-top:40px" class="fade-in">
+    <div class="section-tag" style="margin-bottom:12px">Real-world nested example</div>
+    <p class="section-desc" style="margin-bottom:24px">A C# class with nested objects, lists, nullable fields, dates, and enums — and what it maps to in TypeScript.</p>
+
+    <div class="grid-2">
+      <div class="code-box">
+        <div class="code-header lang-cs"><span class="lang-dot"></span>C# Models</div>
+        <pre><span class="kw">public class</span> <span class="type">Order</span>
+{
+  <span class="kw">public</span> <span class="type">int</span> Id { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span>? CustomerNote { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">DateTime</span> CreatedAt { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">Guid</span> Reference { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">OrderStatus</span> Status { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">Address</span> ShippingAddress { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">List</span>&lt;<span class="type">OrderLine</span>&gt; Lines { <span class="kw">get</span>; <span class="kw">set</span>; }
+}
+
+<span class="kw">public class</span> <span class="type">Address</span>
+{
+  <span class="kw">public</span> <span class="type">string</span> Street { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span> City { <span class="kw">get</span>; <span class="kw">set</span>; }
+}
+
+<span class="kw">public class</span> <span class="type">OrderLine</span>
+{
+  <span class="kw">public</span> <span class="type">int</span> ProductId { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">int</span> Quantity { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">decimal</span> UnitPrice { <span class="kw">get</span>; <span class="kw">set</span>; }
+}
+
+<span class="kw">public enum</span> <span class="type">OrderStatus</span>
+{ Pending, Confirmed, Shipped }</pre>
+      </div>
+      <div class="code-box">
+        <div class="code-header lang-ts"><span class="lang-dot"></span>TypeScript Interfaces</div>
+        <pre><span class="kw">export interface</span> <span class="type">Order</span> {
+  id: <span class="type">number</span>;
+  customerNote: <span class="type">string</span> | <span class="kw">null</span>;   <span class="c">// nullable</span>
+  createdAt: <span class="type">string</span>;             <span class="c">// ISO string</span>
+  reference: <span class="type">string</span>;             <span class="c">// Guid → string</span>
+  status: <span class="type">OrderStatus</span>;
+  shippingAddress: <span class="type">Address</span>;
+  lines: <span class="type">OrderLine</span>[];
+}
+
+<span class="kw">export interface</span> <span class="type">Address</span> {
+  street: <span class="type">string</span>;
+  city: <span class="type">string</span>;
+}
+
+<span class="kw">export interface</span> <span class="type">OrderLine</span> {
+  productId: <span class="type">number</span>;
+  quantity: <span class="type">number</span>;
+  unitPrice: <span class="type">number</span>;
+}
+
+<span class="kw">export type</span> <span class="type">OrderStatus</span> =
+  <span class="str">'Pending'</span> | <span class="str">'Confirmed'</span> | <span class="str">'Shipped'</span>;</pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2 fade-in" style="margin-top:16px">
+    <div class="code-box">
+      <div class="code-header lang-json"><span class="lang-dot"></span>JSON arriving in Angular</div>
+      <pre>{
+  <span class="attr">"id"</span>: <span class="num">42</span>,
+  <span class="attr">"customerNote"</span>: <span class="kw">null</span>,
+  <span class="attr">"createdAt"</span>: <span class="str">"2024-03-15T14:30:00Z"</span>,
+  <span class="attr">"reference"</span>: <span class="str">"a1b2c3d4-e5f6-..."</span>,
+  <span class="attr">"status"</span>: <span class="str">"Confirmed"</span>,
+  <span class="attr">"shippingAddress"</span>: {
+    <span class="attr">"street"</span>: <span class="str">"123 Main St"</span>,
+    <span class="attr">"city"</span>: <span class="str">"Amsterdam"</span>
+  },
+  <span class="attr">"lines"</span>: [
+    { <span class="attr">"productId"</span>: <span class="num">5</span>,
+      <span class="attr">"quantity"</span>: <span class="num">2</span>,
+      <span class="attr">"unitPrice"</span>: <span class="num">49.99</span> }
+  ]
+}</pre>
+    </div>
+    <div class="code-box">
+      <div class="code-header lang-ts"><span class="lang-dot"></span>Using the data in Angular</div>
+      <pre><span class="c">// Fully typed — no casting needed</span>
+order.id                    <span class="c">// number</span>
+order.customerNote          <span class="c">// string | null</span>
+
+<span class="c">// Parse date for display:</span>
+<span class="kw">new</span> Date(order.createdAt).toLocaleDateString()
+
+order.status                <span class="c">// 'Pending' | 'Confirmed'...</span>
+order.shippingAddress.city  <span class="c">// string</span>
+order.lines[<span class="num">0</span>].unitPrice   <span class="c">// number</span>
+
+<span class="c">// Template:</span>
+&lt;p&gt;{{ order.shippingAddress.city }}&lt;/p&gt;
+&lt;p&gt;{{ order.createdAt | date }}&lt;/p&gt;
+&lt;li <span class="kw">*ngFor</span>=<span class="str">"let l of order.lines"</span>&gt;
+  {{ l.quantity }} × {{ l.unitPrice | currency }}
+&lt;/li&gt;</pre>
+    </div>
+  </div>
+
+  <div class="callout callout-warn fade-in">
+    <span class="callout-icon">⚠</span>
+    <span>C# uses PascalCase (<code>ProductId</code>). The .NET JSON serializer converts to camelCase (<code>productId</code>) by default. Your TypeScript interface MUST use camelCase to match the serialized output.</span>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════
+     SECTION 3 — BACKEND FIRST
+════════════════════════════════════════════ -->
+<section id="backend-first">
+<div class="wrapper">
+  <div class="section-header fade-in">
+    <div class="section-tag">03 — Scenario A</div>
+    <div class="section-title">You have <span class="hl">.NET</span> — build Angular to match</div>
+    <p class="section-desc">Start from the C# model and controller. Derive everything in Angular from what already exists.</p>
+  </div>
+
+  <div class="scenario-banner fade-in">
+    <div class="scenario-side from-cs">
+      <div class="title">You have</div>
+      <div class="name">C# Controller + Models</div>
+    </div>
+    <div class="scenario-arrow">→</div>
+    <div class="scenario-side from-ts">
+      <div class="title">You build</div>
+      <div class="name">Angular Interface + Service</div>
+    </div>
+  </div>
+
+  <div class="steps fade-in">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <div class="step-label">Read the C# model → create a matching interface</div>
+        <div class="step-desc">Each public property becomes one interface field. PascalCase becomes camelCase. Nullable T? becomes T | null.</div>
+        <div class="grid-2">
+          <div class="code-box">
+            <div class="code-header lang-cs"><span class="lang-dot"></span>C# Model (existing)</div>
+            <pre><span class="kw">public class</span> <span class="type">Employee</span>
+{
+  <span class="kw">public</span> <span class="type">int</span> Id { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span> FirstName { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span> LastName { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span>? Department { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">decimal</span> Salary { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">DateTime</span> HireDate { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">List</span>&lt;<span class="type">string</span>&gt; Skills { <span class="kw">get</span>; <span class="kw">set</span>; }
+}</pre>
+          </div>
+          <div class="code-box">
+            <div class="code-header lang-ts"><span class="lang-dot"></span>Angular Interface (derived)</div>
+            <pre><span class="c">// src/app/models/employee.ts</span>
+<span class="kw">export interface</span> <span class="type">Employee</span> {
+  id: <span class="type">number</span>;
+  firstName: <span class="type">string</span>;
+  lastName: <span class="type">string</span>;
+  department: <span class="type">string</span> | <span class="kw">null</span>;
+  salary: <span class="type">number</span>;
+  hireDate: <span class="type">string</span>;
+  skills: <span class="type">string</span>[];
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <div class="step-label">Read the controller → create a matching service</div>
+        <div class="step-desc">Each [Http*] action maps to one service method. The route, verb, and return type must all match.</div>
+        <div class="grid-2">
+          <div class="code-box">
+            <div class="code-header lang-cs"><span class="lang-dot"></span>C# Controller (existing)</div>
+            <pre>[ApiController]
+[Route(<span class="str">"api/employees"</span>)]
+<span class="kw">public class</span> <span class="type">EmployeesController</span> : <span class="type">ControllerBase</span>
+{
+  [HttpGet]
+  <span class="kw">public</span> <span class="type">Task</span>&lt;<span class="type">List</span>&lt;<span class="type">Employee</span>&gt;&gt; GetAll()
+
+  [HttpGet(<span class="str">"{id}"</span>)]
+  <span class="kw">public</span> <span class="type">Task</span>&lt;<span class="type">Employee</span>&gt; GetById(<span class="type">int</span> id)
+
+  [HttpPost]
+  <span class="kw">public</span> <span class="type">Task</span>&lt;<span class="type">Employee</span>&gt; Create(
+    [FromBody] <span class="type">CreateEmployeeDto</span> dto)
+
+  [HttpPut(<span class="str">"{id}"</span>)]
+  <span class="kw">public</span> <span class="type">Task</span>&lt;<span class="type">Employee</span>&gt; Update(
+    <span class="type">int</span> id, [FromBody] <span class="type">UpdateEmployeeDto</span> dto)
+
+  [HttpDelete(<span class="str">"{id}"</span>)]
+  <span class="kw">public</span> <span class="type">Task</span>&lt;<span class="type">IActionResult</span>&gt; Delete(<span class="type">int</span> id)
+}</pre>
+          </div>
+          <div class="code-box">
+            <div class="code-header lang-ts"><span class="lang-dot"></span>Angular Service (derived)</div>
+            <pre><span class="dec">@Injectable</span>({ providedIn: <span class="str">'root'</span> })
+<span class="kw">export class</span> <span class="type">EmployeeService</span> {
+  <span class="kw">private</span> url = <span class="str">'api/employees'</span>;
+  <span class="kw">constructor</span>(<span class="kw">private</span> http: <span class="type">HttpClient</span>) {}
+
+  getAll(): <span class="type">Observable</span>&lt;<span class="type">Employee</span>[]&gt; {
+    <span class="kw">return</span> <span class="kw">this</span>.http.get&lt;<span class="type">Employee</span>[]&gt;(<span class="kw">this</span>.url);
+  }
+  getById(id: <span class="type">number</span>): <span class="type">Observable</span>&lt;<span class="type">Employee</span>&gt; {
+    <span class="kw">return</span> <span class="kw">this</span>.http.get&lt;<span class="type">Employee</span>&gt;(`${<span class="kw">this</span>.url}/${id}`);
+  }
+  create(dto: <span class="type">CreateEmployee</span>): <span class="type">Observable</span>&lt;<span class="type">Employee</span>&gt; {
+    <span class="kw">return</span> <span class="kw">this</span>.http.post&lt;<span class="type">Employee</span>&gt;(<span class="kw">this</span>.url, dto);
+  }
+  update(id: <span class="type">number</span>, dto: <span class="type">UpdateEmployee</span>) {
+    <span class="kw">return</span> <span class="kw">this</span>.http.put&lt;<span class="type">Employee</span>&gt;(`${<span class="kw">this</span>.url}/${id}`, dto);
+  }
+  delete(id: <span class="type">number</span>): <span class="type">Observable</span>&lt;<span class="type">void</span>&gt; {
+    <span class="kw">return</span> <span class="kw">this</span>.http.delete&lt;<span class="type">void</span>&gt;(`${<span class="kw">this</span>.url}/${id}`);
+  }
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <div class="step-label">Handle DTOs — C# may use separate input models</div>
+        <div class="step-desc">If the controller takes a DTO (different from the main response model), create a second interface for POST/PUT bodies.</div>
+        <div class="grid-2">
+          <div class="code-box">
+            <div class="code-header lang-cs"><span class="lang-dot"></span>C# DTO (what POST accepts)</div>
+            <pre><span class="kw">public class</span> <span class="type">CreateEmployeeDto</span>
+{
+  [Required]
+  <span class="kw">public</span> <span class="type">string</span> FirstName { <span class="kw">get</span>; <span class="kw">set</span>; }
+  [Required]
+  <span class="kw">public</span> <span class="type">string</span> LastName { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span>? Department { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">decimal</span> Salary { <span class="kw">get</span>; <span class="kw">set</span>; }
+}</pre>
+          </div>
+          <div class="code-box">
+            <div class="code-header lang-ts"><span class="lang-dot"></span>TypeScript DTO interface</div>
+            <pre><span class="c">// Separate interface for POST body</span>
+<span class="kw">export interface</span> <span class="type">CreateEmployee</span> {
+  firstName: <span class="type">string</span>;
+  lastName: <span class="type">string</span>;
+  department?: <span class="type">string</span>;
+  salary: <span class="type">number</span>;
+}
+
+<span class="c">// Usage in component:</span>
+<span class="kw">const</span> newEmp: <span class="type">CreateEmployee</span> = {
+  firstName: <span class="str">'Anna'</span>,
+  lastName: <span class="str">'Smith'</span>,
+  salary: <span class="num">55000</span>
+};
+<span class="kw">this</span>.empService.create(newEmp).subscribe();</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════
+     SECTION 4 — FRONTEND FIRST
+════════════════════════════════════════════ -->
+<section id="frontend-first">
+<div class="wrapper">
+  <div class="section-header fade-in">
+    <div class="section-tag">04 — Scenario B</div>
+    <div class="section-title">You have <span class="hl">Angular</span> — build .NET to match</div>
+    <p class="section-desc">Read the Angular service and interfaces. Derive the C# controller and models from what already exists on the front.</p>
+  </div>
+
+  <div class="scenario-banner fade-in">
+    <div class="scenario-side from-ts">
+      <div class="title">You have</div>
+      <div class="name" style="color:var(--blue)">Angular Interface + Service</div>
+    </div>
+    <div class="scenario-arrow">→</div>
+    <div class="scenario-side from-cs">
+      <div class="title">You build</div>
+      <div class="name">C# Controller + Models</div>
+    </div>
+  </div>
+
+  <div class="steps fade-in">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <div class="step-label">Read the Angular interface → create the C# model</div>
+        <div class="step-desc">Each interface field becomes a public property. camelCase becomes PascalCase. T | null becomes T?. string (dates) becomes DateTime.</div>
+        <div class="grid-2">
+          <div class="code-box">
+            <div class="code-header lang-ts"><span class="lang-dot"></span>Angular Interface (existing)</div>
+            <pre><span class="kw">export interface</span> <span class="type">BlogPost</span> {
+  id: <span class="type">number</span>;
+  title: <span class="type">string</span>;
+  content: <span class="type">string</span>;
+  authorId: <span class="type">number</span>;
+  tags: <span class="type">string</span>[];
+  publishedAt: <span class="type">string</span> | <span class="kw">null</span>;
+  viewCount: <span class="type">number</span>;
+  isPublished: <span class="type">boolean</span>;
+}</pre>
+          </div>
+          <div class="code-box">
+            <div class="code-header lang-cs"><span class="lang-dot"></span>C# Model (derived)</div>
+            <pre><span class="kw">public class</span> <span class="type">BlogPost</span>
+{
+  <span class="kw">public</span> <span class="type">int</span> Id { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span> Title { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span> Content { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">int</span> AuthorId { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">List</span>&lt;<span class="type">string</span>&gt; Tags { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">DateTime</span>? PublishedAt { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">int</span> ViewCount { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">bool</span> IsPublished { <span class="kw">get</span>; <span class="kw">set</span>; }
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <div class="step-label">Read the service HTTP calls → create the C# controller</div>
+        <div class="step-desc">Each http.get/post/put/patch/delete call maps to one controller action. The route string must match exactly.</div>
+        <div class="grid-2">
+          <div class="code-box">
+            <div class="code-header lang-ts"><span class="lang-dot"></span>Angular Service (existing)</div>
+            <pre"><span class="kw">private</span> url = <span class="str">'/api/blog-posts'</span>;
+
+getPosts(tag?: <span class="type">string</span>) {
+  <span class="kw">const</span> params = tag ? { tag } : {};
+  <span class="kw">return</span> <span class="kw">this</span>.http.get&lt;<span class="type">BlogPost</span>[]&gt;(
+    <span class="kw">this</span>.url, { params });
+}
+getPost(id: <span class="type">number</span>) {
+  <span class="kw">return</span> <span class="kw">this</span>.http.get&lt;<span class="type">BlogPost</span>&gt;(
+    `${<span class="kw">this</span>.url}/${id}`);
+}
+createPost(data: <span class="type">CreateBlogPost</span>) {
+  <span class="kw">return</span> <span class="kw">this</span>.http.post&lt;<span class="type">BlogPost</span>&gt;(
+    <span class="kw">this</span>.url, data);
+}
+publishPost(id: <span class="type">number</span>) {
+  <span class="kw">return</span> <span class="kw">this</span>.http.patch&lt;<span class="type">BlogPost</span>&gt;(
+    `${<span class="kw">this</span>.url}/${id}/publish`, {});
+}</pre>
+          </div>
+          <div class="code-box">
+            <div class="code-header lang-cs"><span class="lang-dot"></span>C# Controller (derived)</div>
+            <pre>[ApiController]
+[Route(<span class="str">"api/blog-posts"</span>)]
+<span class="kw">public class</span> <span class="type">BlogPostsController</span> : <span class="type">ControllerBase</span>
+{
+  [HttpGet]
+  <span class="kw">public</span> <span class="type">Task</span>&lt;<span class="type">List</span>&lt;<span class="type">BlogPost</span>&gt;&gt; GetPosts(
+    [FromQuery] <span class="type">string</span>? tag)
+
+  [HttpGet(<span class="str">"{id}"</span>)]
+  <span class="kw">public</span> <span class="type">Task</span>&lt;<span class="type">BlogPost</span>&gt; GetPost(<span class="type">int</span> id)
+
+  [HttpPost]
+  <span class="kw">public</span> <span class="type">Task</span>&lt;<span class="type">BlogPost</span>&gt; CreatePost(
+    [FromBody] <span class="type">CreateBlogPostDto</span> dto)
+
+  [HttpPatch(<span class="str">"{id}/publish"</span>)]
+  <span class="kw">public</span> <span class="type">Task</span>&lt;<span class="type">BlogPost</span>&gt; PublishPost(<span class="type">int</span> id)
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <div class="step-label">Wire it up — full controller implementation</div>
+        <div class="step-desc">Add EF Core, the service layer, and return proper HTTP status codes. The Angular service never changes.</div>
+        <div class="grid-1">
+          <div class="code-box">
+            <div class="code-header lang-cs"><span class="lang-dot"></span>Complete C# Controller</div>
+            <pre>[ApiController]
+[Route(<span class="str">"api/blog-posts"</span>)]
+<span class="kw">public class</span> <span class="type">BlogPostsController</span> : <span class="type">ControllerBase</span>
+{
+  <span class="kw">private readonly</span> <span class="type">AppDbContext</span> _db;
+  <span class="kw">public</span> BlogPostsController(<span class="type">AppDbContext</span> db) => _db = db;
+
+  [HttpGet]
+  <span class="kw">public async</span> <span class="type">Task</span>&lt;<span class="type">ActionResult</span>&lt;<span class="type">List</span>&lt;<span class="type">BlogPost</span>&gt;&gt;&gt; GetPosts([FromQuery] <span class="type">string</span>? tag)
+  {
+    <span class="kw">var</span> query = _db.BlogPosts.AsQueryable();
+    <span class="kw">if</span> (tag != <span class="kw">null</span>)
+      query = query.Where(p => p.Tags.Contains(tag));
+    <span class="kw">return await</span> query.ToListAsync();
+  }
+
+  [HttpGet(<span class="str">"{id}"</span>)]
+  <span class="kw">public async</span> <span class="type">Task</span>&lt;<span class="type">ActionResult</span>&lt;<span class="type">BlogPost</span>&gt;&gt; GetPost(<span class="type">int</span> id)
+  {
+    <span class="kw">var</span> post = <span class="kw">await</span> _db.BlogPosts.FindAsync(id);
+    <span class="kw">if</span> (post == <span class="kw">null</span>) <span class="kw">return</span> NotFound(); <span class="c">// 404</span>
+    <span class="kw">return</span> post;                          <span class="c">// 200</span>
+  }
+
+  [HttpPost]
+  <span class="kw">public async</span> <span class="type">Task</span>&lt;<span class="type">ActionResult</span>&lt;<span class="type">BlogPost</span>&gt;&gt; CreatePost([FromBody] <span class="type">CreateBlogPostDto</span> dto)
+  {
+    <span class="kw">var</span> post = <span class="kw">new</span> <span class="type">BlogPost</span> { Title = dto.Title, Content = dto.Content, ... };
+    _db.BlogPosts.Add(post);
+    <span class="kw">await</span> _db.SaveChangesAsync();
+    <span class="kw">return</span> CreatedAtAction(nameof(GetPost), <span class="kw">new</span> { id = post.Id }, post); <span class="c">// 201</span>
+  }
+
+  [HttpPatch(<span class="str">"{id}/publish"</span>)]
+  <span class="kw">public async</span> <span class="type">Task</span>&lt;<span class="type">ActionResult</span>&lt;<span class="type">BlogPost</span>&gt;&gt; PublishPost(<span class="type">int</span> id)
+  {
+    <span class="kw">var</span> post = <span class="kw">await</span> _db.BlogPosts.FindAsync(id);
+    <span class="kw">if</span> (post == <span class="kw">null</span>) <span class="kw">return</span> NotFound();
+    post.IsPublished = <span class="kw">true</span>;
+    post.PublishedAt = <span class="type">DateTime</span>.UtcNow;
+    <span class="kw">await</span> _db.SaveChangesAsync();
+    <span class="kw">return</span> post;
+  }
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout callout-tip fade-in">
+    <span class="callout-icon">✓</span>
+    <span>The Angular service never changes — you built the backend to match what already existed on the front. As long as routes, HTTP verbs, and JSON shapes match, they connect automatically.</span>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════
+     SECTION 5 — FULL CRUD
+════════════════════════════════════════════ -->
+<section id="crud">
+<div class="wrapper">
+  <div class="section-header fade-in">
+    <div class="section-tag">05 — Full CRUD</div>
+    <div class="section-title">Complete <span class="hl">working pair</span></div>
+    <p class="section-desc">Every piece you need: C# model, DTO, controller, Angular interface, service, and component. Copy and adapt.</p>
+  </div>
+
+  <div class="grid-1 fade-in">
+    <div class="code-box">
+      <div class="code-header lang-cs"><span class="lang-dot"></span>C# — Model + DTO + Controller</div>
+      <pre><span class="c">// ── Model ────────────────────────────────────────────────</span>
+<span class="kw">public class</span> <span class="type">Product</span>
+{
+  <span class="kw">public</span> <span class="type">int</span> Id { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span> Name { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">string</span> Category { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">decimal</span> Price { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">int</span> Stock { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">DateTime</span> CreatedAt { <span class="kw">get</span>; <span class="kw">set</span>; }
+}
+
+<span class="c">// ── DTO (POST/PUT body) ──────────────────────────────────</span>
+<span class="kw">public class</span> <span class="type">ProductDto</span>
+{
+  [Required, MaxLength(<span class="num">100</span>)]
+  <span class="kw">public</span> <span class="type">string</span> Name { <span class="kw">get</span>; <span class="kw">set</span>; }
+  [Required]
+  <span class="kw">public</span> <span class="type">string</span> Category { <span class="kw">get</span>; <span class="kw">set</span>; }
+  [Range(<span class="num">0</span>, <span class="num">999999</span>)]
+  <span class="kw">public</span> <span class="type">decimal</span> Price { <span class="kw">get</span>; <span class="kw">set</span>; }
+  <span class="kw">public</span> <span class="type">int</span> Stock { <span class="kw">get</span>; <span class="kw">set</span>; }
+}
+
+<span class="c">// ── Controller ───────────────────────────────────────────</span>
+[ApiController]
+[Route(<span class="str">"api/[controller]"</span>)]
+<span class="kw">public class</span> <span class="type">ProductsController</span> : <span class="type">ControllerBase</span>
+{
+  <span class="kw">private readonly</span> <span class="type">AppDbContext</span> _db;
+  <span class="kw">public</span> ProductsController(<span class="type">AppDbContext</span> db) => _db = db;
+
+  [HttpGet]
+  <span class="kw">public async</span> <span class="type">Task</span>&lt;<span class="type">List</span>&lt;<span class="type">Product</span>&gt;&gt; GetAll()
+    => <span class="kw">await</span> _db.Products.ToListAsync();
+
+  [HttpGet(<span class="str">"{id}"</span>)]
+  <span class="kw">public async</span> <span class="type">Task</span>&lt;<span class="type">ActionResult</span>&lt;<span class="type">Product</span>&gt;&gt; Get(<span class="type">int</span> id)
+  {
+    <span class="kw">var</span> p = <span class="kw">await</span> _db.Products.FindAsync(id);
+    <span class="kw">return</span> p == <span class="kw">null</span> ? NotFound() : p;
+  }
+
+  [HttpPost]
+  <span class="kw">public async</span> <span class="type">Task</span>&lt;<span class="type">ActionResult</span>&lt;<span class="type">Product</span>&gt;&gt; Create(<span class="type">ProductDto</span> dto)
+  {
+    <span class="kw">var</span> p = <span class="kw">new</span> <span class="type">Product</span> {
+      Name = dto.Name, Category = dto.Category,
+      Price = dto.Price, Stock = dto.Stock,
+      CreatedAt = <span class="type">DateTime</span>.UtcNow
+    };
+    _db.Products.Add(p);
+    <span class="kw">await</span> _db.SaveChangesAsync();
+    <span class="kw">return</span> CreatedAtAction(nameof(Get), <span class="kw">new</span> { id = p.Id }, p); <span class="c">// 201</span>
+  }
+
+  [HttpPut(<span class="str">"{id}"</span>)]
+  <span class="kw">public async</span> <span class="type">Task</span>&lt;<span class="type">ActionResult</span>&lt;<span class="type">Product</span>&gt;&gt; Update(<span class="type">int</span> id, <span class="type">ProductDto</span> dto)
+  {
+    <span class="kw">var</span> p = <span class="kw">await</span> _db.Products.FindAsync(id);
+    <span class="kw">if</span> (p == <span class="kw">null</span>) <span class="kw">return</span> NotFound();
+    p.Name = dto.Name; p.Category = dto.Category;
+    p.Price = dto.Price; p.Stock = dto.Stock;
+    <span class="kw">await</span> _db.SaveChangesAsync();
+    <span class="kw">return</span> p;
+  }
+
+  [HttpDelete(<span class="str">"{id}"</span>)]
+  <span class="kw">public async</span> <span class="type">Task</span>&lt;<span class="type">IActionResult</span>&gt; Delete(<span class="type">int</span> id)
+  {
+    <span class="kw">var</span> p = <span class="kw">await</span> _db.Products.FindAsync(id);
+    <span class="kw">if</span> (p == <span class="kw">null</span>) <span class="kw">return</span> NotFound();
+    _db.Products.Remove(p);
+    <span class="kw">await</span> _db.SaveChangesAsync();
+    <span class="kw">return</span> NoContent(); <span class="c">// 204</span>
+  }
+}</pre>
+    </div>
+  </div>
+
+  <div class="grid-1 fade-in" style="margin-top:16px">
+    <div class="code-box">
+      <div class="code-header lang-ts"><span class="lang-dot"></span>Angular — Interface + Service + Component + Template</div>
+      <pre><span class="c">// ── product.ts ────────────────────────────────────────────</span>
+<span class="kw">export interface</span> <span class="type">Product</span> {
+  id: <span class="type">number</span>;  name: <span class="type">string</span>;  category: <span class="type">string</span>;
+  price: <span class="type">number</span>;  stock: <span class="type">number</span>;  createdAt: <span class="type">string</span>;
+}
+<span class="kw">export interface</span> <span class="type">ProductDto</span> {
+  name: <span class="type">string</span>;  category: <span class="type">string</span>;
+  price: <span class="type">number</span>;  stock: <span class="type">number</span>;
+}
+
+<span class="c">// ── product.service.ts ────────────────────────────────────</span>
+<span class="dec">@Injectable</span>({ providedIn: <span class="str">'root'</span> })
+<span class="kw">export class</span> <span class="type">ProductService</span> {
+  <span class="kw">private</span> url = <span class="str">'/api/products'</span>;
+  <span class="kw">constructor</span>(<span class="kw">private</span> http: <span class="type">HttpClient</span>) {}
+
+  getAll()                         { <span class="kw">return</span> <span class="kw">this</span>.http.get&lt;<span class="type">Product</span>[]&gt;(<span class="kw">this</span>.url); }
+  get(id: <span class="type">number</span>)                  { <span class="kw">return</span> <span class="kw">this</span>.http.get&lt;<span class="type">Product</span>&gt;(`${<span class="kw">this</span>.url}/${id}`); }
+  create(dto: <span class="type">ProductDto</span>)          { <span class="kw">return</span> <span class="kw">this</span>.http.post&lt;<span class="type">Product</span>&gt;(<span class="kw">this</span>.url, dto); }
+  update(id: <span class="type">number</span>, dto: <span class="type">ProductDto</span>) { <span class="kw">return</span> <span class="kw">this</span>.http.put&lt;<span class="type">Product</span>&gt;(`${<span class="kw">this</span>.url}/${id}`, dto); }
+  delete(id: <span class="type">number</span>)               { <span class="kw">return</span> <span class="kw">this</span>.http.delete&lt;<span class="type">void</span>&gt;(`${<span class="kw">this</span>.url}/${id}`); }
+}
+
+<span class="c">// ── products.component.ts ────────────────────────────────</span>
+<span class="dec">@Component</span>({ selector: <span class="str">'app-products'</span>, templateUrl: <span class="str">'./products.component.html'</span> })
+<span class="kw">export class</span> <span class="type">ProductsComponent</span> <span class="kw">implements</span> <span class="type">OnInit</span> {
+  products: <span class="type">Product</span>[] = [];
+  loading = <span class="kw">false</span>;
+  error: <span class="type">string</span> | <span class="kw">null</span> = <span class="kw">null</span>;
+
+  <span class="kw">constructor</span>(<span class="kw">private</span> svc: <span class="type">ProductService</span>) {}
+
+  ngOnInit() {
+    <span class="kw">this</span>.loading = <span class="kw">true</span>;
+    <span class="kw">this</span>.svc.getAll().subscribe({
+      next: data => { <span class="kw">this</span>.products = data; <span class="kw">this</span>.loading = <span class="kw">false</span>; },
+      error: err  => { <span class="kw">this</span>.error = err.message; <span class="kw">this</span>.loading = <span class="kw">false</span>; }
+    });
+  }
+
+  delete(id: <span class="type">number</span>) {
+    <span class="kw">this</span>.svc.delete(id).subscribe(() => {
+      <span class="kw">this</span>.products = <span class="kw">this</span>.products.filter(p => p.id !== id);
+    });
+  }
+}
+
+<span class="c">// ── products.component.html ───────────────────────────────</span>
+&lt;div *ngIf=<span class="str">"loading"</span>&gt;Loading...&lt;/div&gt;
+&lt;div *ngIf=<span class="str">"error"</span>&gt;{{ error }}&lt;/div&gt;
+&lt;table *ngIf=<span class="str">"!loading && !error"</span>&gt;
+  &lt;tr *ngFor=<span class="str">"let p of products"</span>&gt;
+    &lt;td&gt;{{ p.name }}&lt;/td&gt;
+    &lt;td&gt;{{ p.category }}&lt;/td&gt;
+    &lt;td&gt;{{ p.price | currency }}&lt;/td&gt;
+    &lt;td&gt;{{ p.stock }}&lt;/td&gt;
+    &lt;td&gt;&lt;button (click)=<span class="str">"delete(p.id)"</span>&gt;Delete&lt;/button&gt;&lt;/td&gt;
+  &lt;/tr&gt;
+&lt;/table&gt;</pre>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════
+     SECTION 6 — PATTERNS
+════════════════════════════════════════════ -->
+<section id="patterns">
+<div class="wrapper">
+  <div class="section-header fade-in">
+    <div class="section-tag">06 — Common Patterns</div>
+    <div class="section-title">Query params, auth, <span class="hl">CORS</span>, error handling</div>
+    <p class="section-desc">The recurring problems every full-stack project hits and how to solve them cleanly.</p>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:40px">
+
+    <!-- Query Params -->
+    <div class="fade-in">
+      <div class="section-tag" style="margin-bottom:10px">Filtering & pagination with query parameters</div>
+      <div class="grid-2">
+        <div class="code-box">
+          <div class="code-header lang-cs"><span class="lang-dot"></span>C# — accepts query params</div>
+          <pre>[HttpGet]
+<span class="kw">public async</span> <span class="type">Task</span>&lt;<span class="type">List</span>&lt;<span class="type">Product</span>&gt;&gt; GetAll(
+  [FromQuery] <span class="type">string</span>? category,
+  [FromQuery] <span class="type">int</span> page = <span class="num">1</span>,
+  [FromQuery] <span class="type">int</span> pageSize = <span class="num">20</span>)
+{
+  <span class="kw">return await</span> _db.Products
+    .Where(p => category == <span class="kw">null</span>
+             || p.Category == category)
+    .Skip((page - <span class="num">1</span>) * pageSize)
+    .Take(pageSize)
+    .ToListAsync();
+}</pre>
+        </div>
+        <div class="code-box">
+          <div class="code-header lang-ts"><span class="lang-dot"></span>Angular — sends query params</div>
+          <pre>getAll(category?: <span class="type">string</span>, page = <span class="num">1</span>, pageSize = <span class="num">20</span>) {
+  <span class="kw">let</span> params = <span class="kw">new</span> <span class="type">HttpParams</span>()
+    .set(<span class="str">'page'</span>, page)
+    .set(<span class="str">'pageSize'</span>, pageSize);
+
+  <span class="kw">if</span> (category)
+    params = params.set(<span class="str">'category'</span>, category);
+
+  <span class="kw">return this</span>.http.get&lt;<span class="type">Product</span>[]&gt;(
+    <span class="kw">this</span>.url, { params });
+}
+
+<span class="c">// Usage:</span>
+<span class="c">// this.svc.getAll('Electronics', 2, 10)</span>
+<span class="c">// → /api/products?category=Electronics&page=2&pageSize=10</span></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error handling -->
+    <div class="fade-in">
+      <div class="section-tag" style="margin-bottom:10px">Proper HTTP error handling in Angular</div>
+      <div class="grid-1">
+        <div class="code-box">
+          <div class="code-header lang-ts"><span class="lang-dot"></span>Angular — catchError in service + subscribe in component</div>
+          <pre><span class="kw">import</span> { catchError, throwError } <span class="kw">from</span> <span class="str">'rxjs'</span>;
+
+<span class="c">// In service — catch and rethrow with friendly messages</span>
+get(id: <span class="type">number</span>): <span class="type">Observable</span>&lt;<span class="type">Product</span>&gt; {
+  <span class="kw">return this</span>.http.get&lt;<span class="type">Product</span>&gt;(`${<span class="kw">this</span>.url}/${id}`)
+    .pipe(
+      catchError(err => {
+        <span class="kw">if</span> (err.status === <span class="num">404</span>) <span class="kw">return</span> throwError(() => <span class="kw">new</span> Error(<span class="str">'Product not found'</span>));
+        <span class="kw">if</span> (err.status === <span class="num">401</span>) <span class="kw">return</span> throwError(() => <span class="kw">new</span> Error(<span class="str">'Please log in'</span>));
+        <span class="kw">if</span> (err.status === <span class="num">400</span>) <span class="kw">return</span> throwError(() => <span class="kw">new</span> Error(err.error?.title ?? <span class="str">'Validation error'</span>));
+        <span class="kw">return</span> throwError(() => <span class="kw">new</span> Error(<span class="str">'Server error'</span>));
+      })
+    );
+}
+
+<span class="c">// In component — handle success and error separately</span>
+<span class="kw">this</span>.svc.get(id).subscribe({
+  next:  product => { <span class="kw">this</span>.product = product; },
+  error: err     => { <span class="kw">this</span>.errorMsg = err.message; }
+});</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- JWT -->
+    <div class="fade-in">
+      <div class="section-tag" style="margin-bottom:10px">JWT bearer token authentication</div>
+      <div class="grid-2">
+        <div class="code-box">
+          <div class="code-header lang-cs"><span class="lang-dot"></span>C# — protect endpoints + Program.cs</div>
+          <pre><span class="c">// On any controller or action:</span>
+[Authorize]
+[HttpGet(<span class="str">"me"</span>)]
+<span class="kw">public</span> <span class="type">ActionResult</span>&lt;<span class="type">UserDto</span>&gt; GetMe()
+{
+  <span class="kw">var</span> userId = User.FindFirst(
+    <span class="type">ClaimTypes</span>.NameIdentifier)?.Value;
+  <span class="kw">return</span> Ok(<span class="kw">new</span> <span class="type">UserDto</span> { Id = userId });
+}
+
+<span class="c">// Program.cs:</span>
+builder.Services
+  .AddAuthentication(
+    <span class="type">JwtBearerDefaults</span>.AuthenticationScheme)
+  .AddJwtBearer(options => {
+    options.TokenValidationParameters = <span class="kw">new</span>() {
+      ValidateIssuer = <span class="kw">true</span>,
+      ValidateAudience = <span class="kw">true</span>,
+      ValidateLifetime = <span class="kw">true</span>,
+      IssuerSigningKey = <span class="kw">new</span> <span class="type">SymmetricSecurityKey</span>(
+        <span class="type">Encoding</span>.UTF8.GetBytes(config[<span class="str">"Jwt:Key"</span>]))
+    };
+  });
+app.UseAuthentication();
+app.UseAuthorization();</pre>
+        </div>
+        <div class="code-box">
+          <div class="code-header lang-ts"><span class="lang-dot"></span>Angular — HTTP interceptor sends JWT</div>
+          <pre><span class="c">// auth.interceptor.ts</span>
+<span class="dec">@Injectable</span>()
+<span class="kw">export class</span> <span class="type">AuthInterceptor</span>
+  <span class="kw">implements</span> <span class="type">HttpInterceptor</span> {
+
+  intercept(req: <span class="type">HttpRequest</span>&lt;<span class="kw">any</span>&gt;,
+            next: <span class="type">HttpHandler</span>) {
+    <span class="kw">const</span> token = localStorage.getItem(<span class="str">'token'</span>);
+    <span class="kw">if</span> (token) {
+      req = req.clone({ setHeaders: {
+        Authorization: `Bearer ${token}`
+      }});
+    }
+    <span class="kw">return</span> next.handle(req);
+  }
+}
+
+<span class="c">// app.module.ts providers:</span>
+{
+  provide: <span class="type">HTTP_INTERCEPTORS</span>,
+  useClass: <span class="type">AuthInterceptor</span>,
+  multi: <span class="kw">true</span>
+}</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- CORS -->
+    <div class="fade-in">
+      <div class="section-tag" style="margin-bottom:10px">CORS — required when ports differ</div>
+      <div class="grid-1">
+        <div class="code-box">
+          <div class="code-header lang-cs"><span class="lang-dot"></span>C# Program.cs — enable CORS for Angular dev server</div>
+          <pre>builder.Services.AddCors(options =>
+{
+  options.AddPolicy(<span class="str">"AllowAngular"</span>, policy =>
+    policy.WithOrigins(<span class="str">"http://localhost:4200"</span>)  <span class="c">// Angular dev server port</span>
+          .AllowAnyHeader()
+          .AllowAnyMethod());
+});
+
+<span class="c">// Must come BEFORE UseAuthorization()</span>
+app.UseCors(<span class="str">"AllowAngular"</span>);
+
+<span class="c">// Production: replace localhost:4200 with your deployed domain</span>
+<span class="c">// Development alternative: use Angular proxy config (angular.json)</span>
+<span class="c">// to avoid CORS entirely by proxying /api → localhost:5001</span></pre>
+        </div>
+      </div>
+
+      <div class="callout callout-info" style="margin-top:12px">
+        <span class="callout-icon">ℹ</span>
+        <span>In development, Angular proxies requests through <code>proxy.conf.json</code> (configured in angular.json) — CORS is not needed. CORS is only required in production or when you skip the proxy.</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+</section>
+
+<footer>
+  <div class="wrapper">
+    <span>.NET</span> × <span>Angular</span> Integration Reference &nbsp;·&nbsp; ASP.NET Core + Angular 17+
+  </div>
+</footer>
+
+<script>
+// Scroll animation
+const observer = new IntersectionObserver(
+  entries => entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); }
+  }),
+  { threshold: 0.08 }
+);
+document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+// Nav active state
+function scrollTo(id) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+}
+
+const sections = ['architecture','mapping','backend-first','frontend-first','crud','patterns'];
+const navLinks = document.querySelectorAll('.nav-link');
+
+const sectionObserver = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const idx = sections.indexOf(e.target.id);
+      navLinks.forEach((l, i) => l.classList.toggle('active', i === idx));
+    }
+  });
+}, { rootMargin: '-40% 0px -55% 0px' });
+
+sections.forEach(id => {
+  const el = document.getElementById(id);
+  if (el) sectionObserver.observe(el);
+});
+</script>
+</body>
+</html>
